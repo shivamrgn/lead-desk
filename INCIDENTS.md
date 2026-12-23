@@ -82,3 +82,29 @@ Added a test in `test/leads.test.js` to verify:
 The complete test suite passes: 7 tests, 0 failures.
 
 `git diff --check` reports no whitespace errors.
+
+
+## Incident 4: Managers can see leads from other teams
+
+### 1. Symptoms
+Sales managers could see leads belonging to the Accounts team, exposing data outside their team.
+
+### 2. Root Cause
+The `leadScope()` function treated both admins and managers as unrestricted users by returning `1 = 1`. This bypassed team-level filtering for managers.
+
+### 3. Fix
+Updated `server/lib/access.js`:
+- Admins retain access to all leads.
+- Managers can only access leads belonging to their own team.
+- Members retain the existing rule: only their team's leads assigned to them or unassigned.
+
+### 4. Regression Test
+Added `test/access.test.js` to verify:
+- Sales manager sees only Sales leads.
+- Accounts manager sees only Accounts leads.
+- Admin can still see leads from both teams.
+
+### 5. Verification
+Ran `node --test test/*.test.js`.
+
+Result: 8 tests passed, 0 failed.
