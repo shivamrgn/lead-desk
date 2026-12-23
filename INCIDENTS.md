@@ -27,22 +27,27 @@ The complete test suite passes.
 
 
 
-## Incident 1: Late-night leads missing from daily digest
 
-### Root cause
-The digest window constructed its start timestamp without an explicit timezone. JavaScript interpreted it using the runtime's local timezone. This produced an incorrect start boundary when the application ran in a UTC environment instead of IST.
+## Incident 2: Dashboard counter resets to zero
 
-### Fix
-Constructed both digest boundaries with an explicit IST offset (+05:30), making the date range independent of the server's local timezone.
+### 1. Symptoms
+The dashboard's daily lead counter sometimes displayed zero or inconsistent values in production.
 
-### Regression test
-Added `test/digest.test.js` to verify the digest date and exact UTC boundaries when running under a UTC timezone.
+### 2. Root Cause
+The counter was maintained in process-local variables (`leadsToday` and `counterDay`). Production uses multiple AWS Lambda instances, so each instance maintained an independent counter. New or restarted instances initialized the counter to zero.
 
-### Verification
-Tested under both UTC and Asia/Kolkata runtime timezones.
+### 3. Fix
+Removed the in-memory counter. The `/api/stats` endpoint now calculates the count directly from the shared leads database using an SQL COUNT query.
 
+The query uses explicit IST calendar-day boundaries converted to UTC and an exclusive upper boundary.
 
+### 4. Regression Test
+Added `test/stats.test.js` to verify:
+- Leads within the current IST day are counted.
+- Leads immediately before the day and at the next day's start are excluded.
+- The result is independent of the runtime timezone.
 
+### 5. Verification
+The regression test passes under `TZ=UTC` and `TZ=Asia/Kolkata`.
 
-
-
+The complete test suite passes: 6 tests, 0 failures.
