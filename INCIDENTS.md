@@ -51,3 +51,34 @@ Added `test/stats.test.js` to verify:
 The regression test passes under `TZ=UTC` and `TZ=Asia/Kolkata`.
 
 The complete test suite passes: 6 tests, 0 failures.
+
+
+
+
+
+## Incident 3: Leads list is slow with hundreds of records
+
+### 1. Symptoms
+The leads list became slow as the number of leads increased, particularly in production where database queries have network latency.
+
+### 2. Root Cause
+The `/api/leads` endpoint used an N+1 query pattern. After fetching the leads, it executed separate database queries for each lead to retrieve the owner's name and count its notes.
+
+For N leads, this resulted in up to 1 + 2N database queries. With 400 leads, that could mean up to 801 queries.
+
+### 3. Fix
+Replaced the per-lead queries with a single SQL query using LEFT JOINs and an aggregated notes subquery.
+
+The query retrieves lead details, owner names, and note counts together. COALESCE ensures leads without notes return a count of zero.
+
+### 4. Regression Test
+Added a test in `test/leads.test.js` to verify:
+- Owner names are returned correctly.
+- Leads without an owner return null.
+- Note counts are correct.
+- Leads without notes return a count of zero.
+
+### 5. Verification
+The complete test suite passes: 7 tests, 0 failures.
+
+`git diff --check` reports no whitespace errors.
