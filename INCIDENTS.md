@@ -159,3 +159,26 @@ Added `test/migrations.test.js`, which simulates the production upgrade sequence
 ### 5. Verification
 Ran `node --test test/migrations.test.js` successfully Full test-suite verification is recorded after running all tests.
 Ran `node --test test/*.test.js`: 9 tests passed, 0 failed.
+
+## Incident 6: Duplicate leads and thank-you emails
+
+### 1. Symptoms
+Some users received duplicate thank-you emails, and duplicate lead records were created when they submitted the enquiry form more than once.
+
+### 2. Root Cause
+The enquiry endpoint did not enforce idempotency. Concurrent requests carrying the same submission ID could each insert a lead and send an email. Application-level checks alone would not safely prevent this across concurrent Lambda instances.
+
+### 3. Fix
+- Added migration `005_unique_submission_id.sql`.
+- Existing duplicate submission IDs are handled by preserving the oldest lead and clearing duplicate keys without deleting historical leads.
+- Added a partial unique index on `submission_id` for non-null values.
+- Updated the enquiry endpoint to use SQLite's atomic `INSERT ... ON CONFLICT ... DO NOTHING RETURNING id`.
+- Only the request that successfully creates a new lead sends the thank-you email. Duplicate requests receive the existing lead ID.
+
+### 4. Regression Tests
+- Added a concurrent duplicate-submission test verifying that two requests create one lead and one thank-you email.
+- Extended `test/migrations.test.js` to verify historical duplicate cleanup and rejection of future duplicate IDs.
+
+### 5. Verification
+- Ran `node --test test/migrations.test.js` successfully.
+- Ran `npm test`: 10 tests passed, 0 failed.
