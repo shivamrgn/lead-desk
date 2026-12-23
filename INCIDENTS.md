@@ -28,6 +28,10 @@ The complete test suite passes.
 
 
 
+
+
+
+
 ## Incident 2: Dashboard counter resets to zero
 
 ### 1. Symptoms
@@ -51,6 +55,9 @@ Added `test/stats.test.js` to verify:
 The regression test passes under `TZ=UTC` and `TZ=Asia/Kolkata`.
 
 The complete test suite passes: 6 tests, 0 failures.
+
+
+
 
 
 
@@ -84,6 +91,13 @@ The complete test suite passes: 7 tests, 0 failures.
 `git diff --check` reports no whitespace errors.
 
 
+
+
+
+
+
+
+
 ## Incident 4: Managers can see leads from other teams
 
 ### 1. Symptoms
@@ -108,3 +122,40 @@ Added `test/access.test.js` to verify:
 Ran `node --test test/*.test.js`.
 
 Result: 8 tests passed, 0 failed.
+
+
+
+
+
+
+
+
+
+
+
+
+## Incident 5: Existing notes have empty content after migration
+
+### 1. Symptoms
+Existing notes appeared empty after the latest database migration.
+
+### 2. Root Cause
+Migration `003_notes_content.sql` added a new nullable `content` column, then attempted to copy existing notes using:
+
+`UPDATE notes SET content = body WHERE content IS NOT NULL;`
+
+Existing rows had `content = NULL`, so the condition matched no rows.
+
+### 3. Fix
+Added `004_backfill_note_content.sql`:
+
+`UPDATE notes SET content = body WHERE content IS NULL;`
+
+This safely restores historical notes without overwriting content that is already populated. Migration 003 was left unchanged.
+
+### 4. Regression Test
+Added `test/migrations.test.js`, which simulates the production upgrade sequence and verifies that an existing note's content is restored by migration 004.
+
+### 5. Verification
+Ran `node --test test/migrations.test.js` successfully Full test-suite verification is recorded after running all tests.
+Ran `node --test test/*.test.js`: 9 tests passed, 0 failed.
